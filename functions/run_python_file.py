@@ -4,38 +4,24 @@ from google.genai import types
 
 def run_python_file(working_directory, file_path, args=None):
     try:
-        working_directory_abs = os.path.abspath(working_directory)
-
-        target_dir = os.path.normpath(os.path.join(working_directory_abs, file_path))
-
-        valid_target_dir = os.path.commonpath([working_directory_abs, target_dir]) == working_directory_abs
-
-        if not valid_target_dir:
+        abs_working_dir = os.path.abspath(working_directory)
+        abs_file_path = os.path.normpath(os.path.join(abs_working_dir, file_path))
+        if os.path.commonpath([abs_working_dir, abs_file_path]) != abs_working_dir:
             return f'Error: Cannot execute "{file_path}" as it is outside the permitted working directory'
-        
-        if not file_path.endswith(".py"):
-            return f'Error: "{file_path}" is not a Python file'
-        
-        if not os.path.isfile(file_path):
+        if not os.path.isfile(abs_file_path):
             return f'Error: "{file_path}" does not exist or is not a regular file'
-        
-        command = ["python", target_dir]
-
+        if not abs_file_path.endswith(".py"):
+            return f'Error: "{file_path}" is not a Python file'
+        command = ["python", abs_file_path]
         if args:
-            if isinstance(args, list):
-                command.extend(args)
-            else:
-                command.append(args)
-
-        # Run the command function
+            command.extend(args)
         result = subprocess.run(
             command,
-            cwd=working_directory_abs,
+            cwd=abs_working_dir,
             capture_output=True,
             text=True,
-            timeout=30
+            timeout=30,
         )
-
         output = []
         if result.returncode != 0:
             output.append(f"Process exited with code {result.returncode}")
@@ -49,35 +35,25 @@ def run_python_file(working_directory, file_path, args=None):
     except Exception as e:
         return f"Error: executing Python file: {e}"
 
-            
-            
-        
-    except subprocess.TimeoutExpired:
-        return f"Error: Process timed out after 30 seconds"
-    except Exception as e:
-        return (f"Error: executing Python file: {e}")
-    
-    return result
-
 
 schema_run_python_file = types.FunctionDeclaration(
     name="run_python_file",
-    description="Run a python file in a specified directory relative to the working directory and provide the output of any errors",
+    description="Executes a specified Python file within the working directory and returns its output",
     parameters=types.Schema(
         type=types.Type.OBJECT,
         properties={
             "file_path": types.Schema(
                 type=types.Type.STRING,
-                description="Directory path to file from, relative to the working directory",
+                description="Path to the Python file to run, relative to the working directory",
             ),
             "args": types.Schema(
                 type=types.Type.ARRAY,
-                description="Optional positional arguments",
                 items=types.Schema(
-                    type=types.Type.STRING
-                )
-            )
+                    type=types.Type.STRING,
+                ),
+                description="Optional list of arguments to pass to the Python script",
+            ),
         },
+        required=["file_path"],
     ),
 )
-    

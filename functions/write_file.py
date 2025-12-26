@@ -3,49 +3,37 @@ from google.genai import types
 
 def write_file(working_directory, file_path, content):
     try:
-        working_directory_abs = os.path.abspath(working_directory)
-
-        target_dir = os.path.normpath(os.path.join(working_directory_abs, file_path))
-
-        valid_target_dir = os.path.commonpath([working_directory_abs, target_dir]) == working_directory_abs
-
-        if not valid_target_dir:
+        abs_working_dir = os.path.abspath(working_directory)
+        abs_file_path = os.path.normpath(os.path.join(abs_working_dir, file_path))
+        if os.path.commonpath([abs_working_dir, abs_file_path]) != abs_working_dir:
             return f'Error: Cannot write to "{file_path}" as it is outside the permitted working directory'
-
-        if os.path.isdir(target_dir):  # If target points to an existing directory
-            return f'Error: Cannot write to"{file_path}" as it is a directory'
-        
-        # If the directories of the file path do not exist, create them
-        parent_dir = os.path.dirname(target_dir)
-        if parent_dir:
-            os.makedirs(file_path, exist_ok=True)
-
-        # Open the file and overwrite its contents
-        with open(target_dir, 'w') as f:
+        if os.path.isdir(abs_file_path):
+            return f'Error: Cannot write to "{file_path}" as it is a directory'
+        os.makedirs(os.path.dirname(abs_file_path), exist_ok=True)
+        with open(abs_file_path, "w") as f:
             f.write(content)
-
-    
+        return (
+            f'Successfully wrote to "{file_path}" ({len(content)} characters written)'
+        )
     except Exception as e:
-        return (f"Error: {e}")
-    
-    # If the overwrite was successful, let us know
-    return f'Successfully wrote to "{file_path}" ({len(content)} characters written)'
+        return f"Error: writing to file: {e}"
 
 
 schema_write_file = types.FunctionDeclaration(
     name="write_file",
-    description="Write to a file in a specified directory relative to the working directory",
+    description="Writes text content to a specified file within the working directory (overwriting if the file exists)",
     parameters=types.Schema(
         type=types.Type.OBJECT,
         properties={
             "file_path": types.Schema(
                 type=types.Type.STRING,
-                description="Directory path to file from, relative to the working directory",
+                description="Path to the file to write, relative to the working directory",
             ),
             "content": types.Schema(
                 type=types.Type.STRING,
-                description="Content to write to file"
-            )
+                description="Text content to write to the file",
+            ),
         },
+        required=["file_path", "content"],
     ),
 )
